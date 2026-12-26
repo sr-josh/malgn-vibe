@@ -33,7 +33,14 @@ export async function onRequest(context) {
     }
 
     // 사용자 ID
-    const userId = request.headers.get('X-User-ID') || 'anonymous';
+    // ID 없이 요청하면 모두가 같은 목록을 공유하게 되므로 거절한다
+    const userId = request.headers.get('X-User-ID');
+    if (!userId) {
+      return new Response(
+        JSON.stringify({ success: false, error: '사용자 ID가 필요합니다' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
 
     // GET - 모든 D-day 가져오기
     if (method === 'GET') {
@@ -51,7 +58,8 @@ export async function onRequest(context) {
       const body = await request.json();
       const { name, targetDate, goalAmount } = body;
 
-      if (!name || !targetDate) {
+      if (typeof name !== 'string' || !name || name.length > 100 ||
+          typeof targetDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(targetDate)) {
         return new Response(
           JSON.stringify({ success: false, error: '이름과 날짜는 필수입니다' }),
           { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }

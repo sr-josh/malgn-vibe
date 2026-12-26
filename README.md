@@ -199,7 +199,7 @@ npm run build
 - `DELETE /api/posts/:id` - 게시글 삭제 (본인만)
 
 ### 문의하기 API
-- `GET /api/requests` - 문의 목록 조회
+- `GET /api/requests` - 문의 목록 조회 (관리자 전용: `Authorization: Bearer <ADMIN_TOKEN>` 헤더 필요, `ADMIN_TOKEN`은 Cloudflare Pages 환경 변수로 설정)
 - `POST /api/requests` - 문의 제출
 
 **예시: 게시글 작성**

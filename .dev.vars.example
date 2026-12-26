@@ -4,5 +4,9 @@
 # OpenAI API Key (선택사항)
 # OPENAI_API_KEY=your-openai-api-key-here
 
+# 문의 목록 조회(GET /api/requests)용 관리자 토큰
+# 설정하지 않으면 문의 목록 조회가 막힙니다
+# ADMIN_TOKEN=long-random-string
+
 # 기타 API Keys
 # OTHER_API_KEY=your-api-key-here

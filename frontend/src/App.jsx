@@ -15,40 +15,60 @@ import Privacy from './pages/Privacy'
 import Terms from './pages/Terms'
 import Contact from './pages/Contact'
 
+const DEFAULT_CALCULATORS = [
+  { id: 'salary', name: '연봉 계산기', icon: '💵' },
+  { id: 'interest', name: '이자 계산기', icon: '💰' },
+  { id: 'dday', name: 'D-day 계산기', icon: '📅' },
+  { id: 'unit', name: '미국 단위 변환', icon: '🇺🇸' },
+  { id: 'exchange', name: '환율 계산기', icon: '💱' },
+  { id: 'crypto', name: '암호화', icon: '🔐' },
+  // { id: 'market', name: '주요 지수', icon: '📊' },
+  // { id: 'ipo', name: '공모주 일정', icon: '📅' },
+]
+
+const MENU_ORDER_KEY = 'calculatorOrder'
+
+// 지난 방문 때 저장해 둔 순서로 메뉴를 정렬 (첫 렌더부터 적용되어 화면이 바뀌지 않음)
+function getInitialCalculators() {
+  try {
+    const order = JSON.parse(localStorage.getItem(MENU_ORDER_KEY))
+    if (!Array.isArray(order)) return DEFAULT_CALCULATORS
+    const rank = (id) => {
+      const index = order.indexOf(id)
+      return index === -1 ? order.length : index
+    }
+    return [...DEFAULT_CALCULATORS].sort((a, b) => rank(a.id) - rank(b.id))
+  } catch {
+    return DEFAULT_CALCULATORS
+  }
+}
+
 function MainPage() {
   const [activeTab, setActiveTab] = useState('salary')
   const [showSpeechBubble, setShowSpeechBubble] = useState(false)
   const [speechText, setSpeechText] = useState('계빠르지!')
   const [messageIndex, setMessageIndex] = useState(0)
   const [animationSpeed, setAnimationSpeed] = useState(15)
-  const [calculators, setCalculators] = useState([
-    { id: 'salary', name: '연봉 계산기', icon: '💵', click_count: 0 },
-    { id: 'interest', name: '이자 계산기', icon: '💰', click_count: 0 },
-    { id: 'dday', name: 'D-day 계산기', icon: '📅', click_count: 0 },
-    { id: 'unit', name: '미국 단위 변환', icon: '🇺🇸', click_count: 0 },
-    { id: 'exchange', name: '환율 계산기', icon: '💱', click_count: 0 },
-    { id: 'crypto', name: '암호화', icon: '🔐', click_count: 0 },
-    // { id: 'market', name: '주요 지수', icon: '📊', click_count: 0 },
-    // { id: 'ipo', name: '공모주 일정', icon: '📅', click_count: 0 },
-  ])
+  // 메뉴 순서는 첫 렌더 때 한 번만 정하고, 보고 있는 동안에는 바꾸지 않는다
+  const [calculators] = useState(getInitialCalculators)
 
   const API_BASE = ''
 
   useEffect(() => {
-    loadCalculatorStats()
+    saveLatestOrder()
   }, [])
 
-  const loadCalculatorStats = async () => {
+  // 최신 클릭 순위를 받아 저장만 해 둔다. 화면에는 다음 방문 때 반영된다.
+  const saveLatestOrder = async () => {
     try {
       const response = await fetch(`${API_BASE}/api/calculator-stats`)
       if (response.ok) {
         const data = await response.json()
         if (data.calculators && data.calculators.length > 0) {
-          // 공모주(ipo)와 주요지수(market) 제외
-          const filteredCalculators = data.calculators.filter(
-            calc => calc.id !== 'ipo' && calc.id !== 'market'
+          localStorage.setItem(
+            MENU_ORDER_KEY,
+            JSON.stringify(data.calculators.map(calc => calc.id))
           )
-          setCalculators(filteredCalculators)
         }
       }
     } catch (error) {
@@ -65,8 +85,7 @@ function MainPage() {
         },
         body: JSON.stringify({ calculator_id: calculatorId })
       })
-      // 클릭 후 통계 재로드
-      loadCalculatorStats()
+      saveLatestOrder()
     } catch (error) {
       console.error('Failed to track calculator click:', error)
     }

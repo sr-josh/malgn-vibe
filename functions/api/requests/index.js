@@ -10,9 +10,19 @@ export async function onRequestGet(context) {
       });
     }
 
+    // 문의 내역에는 이름·이메일이 들어 있으므로 관리자만 조회할 수 있다.
+    // ADMIN_TOKEN 환경 변수가 없으면 조회 자체를 막는다.
+    const auth = context.request.headers.get('Authorization') || '';
+    if (!env.ADMIN_TOKEN || auth !== `Bearer ${env.ADMIN_TOKEN}`) {
+      return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+      });
+    }
+
     const { searchParams } = new URL(context.request.url);
-    const page = parseInt(searchParams.get('page') || '1');
-    const limit = parseInt(searchParams.get('limit') || '10');
+    const page = Math.max(1, parseInt(searchParams.get('page') || '1') || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '10') || 10));
     const offset = (page - 1) * limit;
     const status = searchParams.get('status') || 'all';
 
@@ -86,17 +96,21 @@ export async function onRequestPost(context) {
       });
     }
 
-    const result = await env.DB.prepare(`
+    if ([name, email, subject, message].some(v => typeof v !== 'string') ||
+        name.length > 50 || email.length > 200 || subject.length > 200 || message.length > 5000) {
+      return new Response(JSON.stringify({ error: '입력 내용이 너무 깁니다.' }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+      });
+    }
+
+    await env.DB.prepare(`
       INSERT INTO requests (name, email, subject, message)
       VALUES (?, ?, ?, ?)
     `).bind(name, email, subject, message).run();
 
-    const requestData = await env.DB.prepare('SELECT * FROM requests WHERE id = ?')
-      .bind(result.meta.last_row_id).first();
-
     return new Response(JSON.stringify({
-      message: 'Request submitted successfully',
-      data: requestData
+      message: 'Request submitted successfully'
     }), {
       status: 201,
       headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
@@ -115,7 +129,7 @@ export async function onRequestOptions() {
     headers: {
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type'
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization'
     }
   });
 }

@@ -197,12 +197,12 @@ function SalaryCalculator() {
 
   const handleAnnualSalaryChange = (e) => {
     const value = e.target.value.replace(/[^\d]/g, '')
-    setAnnualSalary(formatNumber(value))
+    setAnnualSalary(value ? formatNumber(value) : '')
   }
 
   const handleMonthlySalaryChange = (e) => {
     const value = e.target.value.replace(/[^\d]/g, '')
-    setMonthlySalary(formatNumber(value))
+    setMonthlySalary(value ? formatNumber(value) : '')
   }
 
   const resetForm = () => {

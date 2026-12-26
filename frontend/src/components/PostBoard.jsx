@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import './Calculator.css'
+import { getUserId } from '../utils/userId'
 
 function PostBoard() {
   const [posts, setPosts] = useState([])
@@ -12,15 +13,6 @@ function PostBoard() {
   const [loading, setLoading] = useState(false)
 
   const API_BASE = ''
-
-  const getUserId = () => {
-    let userId = localStorage.getItem('userId')
-    if (!userId) {
-      userId = 'user_' + Math.random().toString(36).substr(2, 9)
-      localStorage.setItem('userId', userId)
-    }
-    return userId
-  }
 
   useEffect(() => {
     loadPosts()
@@ -46,7 +38,10 @@ function PostBoard() {
   const loadPostDetail = async (postId) => {
     try {
       setLoading(true)
-      const response = await fetch(`${API_BASE}/api/posts/${postId}`)
+      // 본인 글인지 서버가 판단할 수 있도록 사용자 ID를 함께 보낸다
+      const response = await fetch(`${API_BASE}/api/posts/${postId}`, {
+        headers: { 'X-User-ID': getUserId() }
+      })
       if (!response.ok) throw new Error('Failed to load post')
       
       const post = await response.json()
@@ -90,8 +85,12 @@ function PostBoard() {
       setViewMode('list')
       setIsEditing(false)
       setSelectedPost(null)
-      setCurrentPage(1)
-      loadPosts()
+      // 1페이지가 아니면 페이지 변경이 목록을 다시 불러온다
+      if (currentPage === 1) {
+        loadPosts()
+      } else {
+        setCurrentPage(1)
+      }
     } catch (error) {
       console.error('Error saving post:', error)
       alert('게시글 저장에 실패했습니다.')
@@ -141,7 +140,11 @@ function PostBoard() {
   }
 
   const formatDate = (dateString) => {
-    const date = new Date(dateString)
+    // DB 시각은 UTC인데 표기에 시간대가 없어, 그대로 읽으면 9시간 어긋난다
+    const isoString = /[zZ]|[+-]\d{2}:?\d{2}$/.test(dateString)
+      ? dateString
+      : dateString.replace(' ', 'T') + 'Z'
+    const date = new Date(isoString)
     return date.toLocaleDateString('ko-KR', {
       year: 'numeric',
       month: '2-digit',
@@ -300,7 +303,7 @@ function PostBoard() {
               <button onClick={() => setViewMode('list')} className="calculate-btn">
                 목록
               </button>
-              {selectedPost.user_id === getUserId() && (
+              {selectedPost.is_owner && (
                 <>
                   <button onClick={handleEdit} className="calculate-btn">
                     수정

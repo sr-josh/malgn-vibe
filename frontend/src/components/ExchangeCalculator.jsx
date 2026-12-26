@@ -82,6 +82,12 @@ function ExchangeCalculator() {
       return
     }
 
+    // 대체 API는 일부 통화(예: VND)를 제공하지 않는다
+    if (!rates[fromCurrency] || !rates[toCurrency]) {
+      alert('선택한 통화의 환율 정보를 지금은 제공하지 않습니다.')
+      return
+    }
+
     // USD 기준으로 환율이 제공되므로 변환
     let resultAmount
     if (fromCurrency === 'USD') {
@@ -118,7 +124,7 @@ function ExchangeCalculator() {
   }
 
   const formatRate = (rate) => {
-    if (!rates) return '-'
+    if (!rates || !Number.isFinite(rate)) return '-'
     
     if (rate > 100) {
       return formatNumber(rate)

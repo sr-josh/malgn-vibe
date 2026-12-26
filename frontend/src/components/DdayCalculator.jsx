@@ -1,5 +1,13 @@
 import { useState, useEffect } from 'react'
 import './Calculator.css'
+import { getUserId } from '../utils/userId'
+
+// 'YYYY-MM-DD'를 사용자의 현지 날짜(자정)로 읽는다.
+// new Date('YYYY-MM-DD')는 UTC 기준이라 시간대에 따라 하루가 어긋날 수 있다.
+const parseLocalDate = (dateString) => {
+  const [year, month, day] = String(dateString).slice(0, 10).split('-').map(Number)
+  return new Date(year, month - 1, day)
+}
 
 function DdayCalculator() {
   const [targetDate, setTargetDate] = useState('')
@@ -8,16 +16,6 @@ function DdayCalculator() {
   const [result, setResult] = useState(null)
   const [savedDdays, setSavedDdays] = useState([])
   const [loading, setLoading] = useState(false)
-
-  // 사용자 ID 가져오기 또는 생성
-  const getUserId = () => {
-    let userId = localStorage.getItem('userId')
-    if (!userId) {
-      userId = 'user_' + Math.random().toString(36).substr(2, 9)
-      localStorage.setItem('userId', userId)
-    }
-    return userId
-  }
 
   // 컴포넌트 마운트 시 저장된 D-day 불러오기
   useEffect(() => {
@@ -74,37 +72,22 @@ function DdayCalculator() {
     localStorage.setItem('savedDdays', JSON.stringify(ddays))
   }
 
-  const calculateDday = (e) => {
-    e.preventDefault()
-
-    if (!targetDate) {
-      alert('날짜를 선택해주세요.')
-      return
-    }
-
+  // 이름·날짜·목표 수치로 결과 화면에 필요한 값을 만든다
+  const buildResult = (name, dateString, goalValue) => {
     const today = new Date()
     today.setHours(0, 0, 0, 0)
-    
-    const target = new Date(targetDate)
-    target.setHours(0, 0, 0, 0)
 
-    const diffTime = target - today
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
+    const target = parseLocalDate(dateString)
+    const diffDays = Math.round((target - today) / (1000 * 60 * 60 * 24))
 
     const isPast = diffDays < 0
     const isToday = diffDays === 0
 
-    // 목표량 계산
-    let dailyGoal = null
-    if (goalAmount && !isPast && !isToday) {
-      const goal = parseFloat(goalAmount)
-      if (!isNaN(goal) && goal > 0) {
-        dailyGoal = goal / diffDays
-      }
-    }
+    const goal = parseFloat(goalValue)
+    const hasGoal = !isNaN(goal) && goal > 0
 
-    setResult({
-      name: targetName || '목표일',
+    return {
+      name: name || '목표일',
       date: target.toLocaleDateString('ko-KR', {
         year: 'numeric',
         month: 'long',
@@ -114,18 +97,20 @@ function DdayCalculator() {
       days: Math.abs(diffDays),
       isPast,
       isToday,
-      percentage: calculatePercentage(today, target),
-      dailyGoal,
-      totalGoal: goalAmount ? parseFloat(goalAmount) : null
-    })
+      dailyGoal: hasGoal && !isPast && !isToday ? goal / diffDays : null,
+      totalGoal: hasGoal ? goal : null
+    }
   }
 
-  const calculatePercentage = (start, end) => {
-    const yearStart = new Date(start.getFullYear(), 0, 1)
-    const yearEnd = new Date(start.getFullYear(), 11, 31)
-    const totalDays = Math.ceil((yearEnd - yearStart) / (1000 * 60 * 60 * 24))
-    const passedDays = Math.ceil((start - yearStart) / (1000 * 60 * 60 * 24))
-    return ((passedDays / totalDays) * 100).toFixed(1)
+  const calculateDday = (e) => {
+    e.preventDefault()
+
+    if (!targetDate) {
+      alert('날짜를 선택해주세요.')
+      return
+    }
+
+    setResult(buildResult(targetName, targetDate, goalAmount))
   }
 
   const saveDday = async () => {
@@ -248,42 +233,7 @@ function DdayCalculator() {
     setGoalAmount(dday.goal_amount || '')
     
     // 자동으로 결과 계산
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
-    
-    const target = new Date(dday.target_date)
-    target.setHours(0, 0, 0, 0)
-
-    const diffTime = target - today
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
-
-    const isPast = diffDays < 0
-    const isToday = diffDays === 0
-
-    // 목표량 계산
-    let dailyGoal = null
-    if (dday.goal_amount && !isPast && !isToday) {
-      const goal = parseFloat(dday.goal_amount)
-      if (!isNaN(goal) && goal > 0) {
-        dailyGoal = goal / diffDays
-      }
-    }
-
-    setResult({
-      name: dday.name || '목표일',
-      date: target.toLocaleDateString('ko-KR', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-        weekday: 'long'
-      }),
-      days: Math.abs(diffDays),
-      isPast,
-      isToday,
-      percentage: calculatePercentage(today, target),
-      dailyGoal,
-      totalGoal: dday.goal_amount ? parseFloat(dday.goal_amount) : null
-    })
+    setResult(buildResult(dday.name, dday.target_date, dday.goal_amount))
     
     // 결과로 스크롤
     setTimeout(() => {
@@ -297,13 +247,16 @@ function DdayCalculator() {
   const resetForm = () => {
     setTargetDate('')
     setTargetName('')
+    setGoalAmount('')
     setResult(null)
   }
 
   const getQuickDate = (days) => {
     const date = new Date()
     date.setDate(date.getDate() + days)
-    return date.toISOString().split('T')[0]
+    // toISOString()은 UTC 날짜라 한국 시간 오전 9시 이전에는 하루 전 날짜가 나온다
+    const pad = (n) => String(n).padStart(2, '0')
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
   }
 
   const getDdayText = (result) => {
@@ -483,7 +436,7 @@ function DdayCalculator() {
                   <div className="saved-info">
                     <span className="saved-name">{dday.name}</span>
                     <span className="saved-date">
-                      {new Date(dday.target_date).toLocaleDateString('ko-KR')}
+                      {parseLocalDate(dday.target_date).toLocaleDateString('ko-KR')}
                     </span>
                     {dday.goal_amount && (
                       <span className="saved-date" style={{ color: '#667eea' }}>

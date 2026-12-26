@@ -34,6 +34,8 @@ function InterestCalculator() {
     }
 
     let totalAmountGross, interestAmountGross
+    // 실제로 납입한 원금 합계 (예금은 원금 그대로)
+    let totalPrincipal = p
 
     if (depositType === 'deposit') {
       // 예금 계산
@@ -54,7 +56,9 @@ function InterestCalculator() {
         // 일납 적금 계산 (매일 같은 금액 납입)
         const dailyDeposit = p  // 매일 납입액
         const dailyRate = r / 365
-        const days = t * 365
+        // t * 365는 소수 오차로 정수를 살짝 넘을 수 있어(예: 29일) 납입이 한 번 더 계산된다
+        const days = Math.round(t * 365)
+        totalPrincipal = dailyDeposit * days
         
         if (compoundType === 'simple') {
           // 일납 적금 단리
@@ -77,7 +81,8 @@ function InterestCalculator() {
         // 월납 적금 계산 (매월 같은 금액 납입)
         const monthlyDeposit = p  // 매월 납입액
         const monthlyRate = r / 12
-        const months = t * 12
+        const months = Math.round(t * 12)
+        totalPrincipal = monthlyDeposit * months
         
         if (compoundType === 'simple') {
           // 적금 단리: 매월 납입금에 대한 이자 합계
@@ -104,17 +109,11 @@ function InterestCalculator() {
     const taxAmount = interestAmountGross * tax
     const interestAmountNet = interestAmountGross - taxAmount
     
-    let totalAmountNet
-    if (depositType === 'deposit') {
-      totalAmountNet = p + interestAmountNet
-    } else if (isDailySavings) {
-      totalAmountNet = (p * t * 365) + interestAmountNet
-    } else {
-      totalAmountNet = (p * t * 12) + interestAmountNet
-    }
+    const totalAmountNet = totalPrincipal + interestAmountNet
 
     setResult({
       principal: p,
+      totalPrincipal,
       interestGross: interestAmountGross,
       taxAmount: taxAmount,
       interestNet: interestAmountNet,
@@ -354,12 +353,7 @@ function InterestCalculator() {
               <div className="detail-item">
                 <span className="detail-label">수익률</span>
                 <span className="detail-value">
-                  {result.depositType === '예금' 
-                    ? ((result.interestNet / result.principal) * 100).toFixed(2)
-                    : result.isDailySavings
-                    ? ((result.interestNet / (result.principal * result.period * 365)) * 100).toFixed(2)
-                    : ((result.interestNet / (result.principal * result.period * 12)) * 100).toFixed(2)
-                  }%
+                  {((result.interestNet / result.totalPrincipal) * 100).toFixed(2)}%
                 </span>
               </div>
             </div>

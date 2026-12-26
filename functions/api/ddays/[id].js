@@ -6,7 +6,7 @@ export async function onRequest(context) {
   const corsHeaders = {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Headers': 'Content-Type, X-User-ID',
   };
 
   if (request.method === 'OPTIONS') {
@@ -21,7 +21,13 @@ export async function onRequest(context) {
   }
 
   try {
-    const userId = request.headers.get('X-User-ID') || 'anonymous';
+    const userId = request.headers.get('X-User-ID');
+    if (!userId) {
+      return new Response(
+        JSON.stringify({ success: false, error: '사용자 ID가 필요합니다' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
     const id = params.id;
 
     await env.DB.prepare(
